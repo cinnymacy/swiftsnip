@@ -1,0 +1,27 @@
+name: release
+on:
+  push:
+    tags: ['v*.*.*']
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y g++-mingw-w64-x86-64 zip
+      - run: sh build.sh
+      - name: Package and release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          zip="swiftsnip-${GITHUB_REF_NAME#v}-x64.zip"
+          zip -j "$zip" dist/swiftsnip.exe LICENSE
+          echo "size: $(stat -c %s "$zip")" | tee notes.txt
+          echo "sha256: $(sha256sum "$zip" | cut -d' ' -f1)" | tee -a notes.txt
+          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+            gh release upload "$GITHUB_REF_NAME" "$zip" assets/swiftsnip-256.png --clobber
+            gh release edit "$GITHUB_REF_NAME" --notes-file notes.txt
+          else
+            gh release create "$GITHUB_REF_NAME" "$zip" assets/swiftsnip-256.png --notes-file notes.txt
+          fi
